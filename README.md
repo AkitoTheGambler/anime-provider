@@ -10,6 +10,8 @@ A Plex custom metadata provider for anime. Shows up in Plex as **Anime**.
 
 ## Setup
 
+### Node.js
+
 ```bash
 npm install
 cp .env.example .env    # then fill in the settings
@@ -17,7 +19,21 @@ npm run build
 npm start
 ```
 
-Or with Docker (not yet published):
+### Docker
+
+The image is on Docker Hub as `akitothegambler/anime-provider` (amd64 and arm64).
+
+```bash
+mkdir anime-provider && cd anime-provider
+curl -LO https://raw.githubusercontent.com/AkitoTheGambler/anime-provider/main/docker-compose.yml
+curl -L -o .env https://raw.githubusercontent.com/AkitoTheGambler/anime-provider/main/.env.example
+# fill in .env (see below), then:
+docker compose up -d
+```
+
+On Windows, write `curl.exe` instead of `curl` in PowerShell.
+
+Or without compose:
 
 ```bash
 docker run -d --name anime-provider -p 3000:3000 \
@@ -26,10 +42,15 @@ docker run -d --name anime-provider -p 3000:3000 \
   akitothegambler/anime-provider:latest
 ```
 
-or `docker compose up -d`.
+**Linux / NAS:** the container runs as user 1000, not as root. Create the cache folder with that
+owner before the first start, otherwise the provider can't write to it:
 
-Inside the container `localhost` is the container itself, not your machine, so `localhost`
-doesn't work for Plex or Jikan there. Set both in `.env` to one of these:
+```bash
+mkdir cache && sudo chown 1000:1000 cache
+```
+
+**Plex and Jikan addresses:** inside the container `localhost` is the container itself, not your
+machine, so `localhost` doesn't work for Plex or Jikan there. Set both in `.env` to one of these:
 
 | Plex / Jikan runs on | `PLEX_URL` | `JIKAN_BASE_URL` |
 |---|---|---|
@@ -43,9 +64,23 @@ with `docker run`). Use the port your Plex / Jikan actually listens on.
 If Plex itself runs in a container, also set `PROVIDER_URL` to this machine's IP
 (e.g. `http://192.168.1.10:3000`), because that is the address Plex uses to reach the provider.
 
+**Changing settings:** edit `.env`, then recreate the container. A plain restart keeps the old values.
+
+```bash
+docker compose up -d --force-recreate
+```
+
+**Updating** to the newest image:
+
+```bash
+docker compose pull
+docker compose up -d
+```
+
 ## Plex
 
-1. With `PLEX_TOKEN` set, the provider registers itself in Plex on start. `PROVIDER_URL` is
+1. With `PLEX_TOKEN` set ([how to find your token](https://support.plex.tv/articles/204059436-finding-an-authentication-token-x-plex-token/)),
+   the provider registers itself in Plex on start. `PROVIDER_URL` is
    the address Plex reaches it under (default `http://localhost:3000`, `PORT` is added when
    the URL has no port). Or without a token, add it under **Settings → Metadata Agents → Add Provider**.
 2. In Plex: **Settings → Metadata Agents → Add Agent**, choose **Anime** as the primary provider.
