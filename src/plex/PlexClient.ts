@@ -73,15 +73,22 @@ export class PlexClient {
   }
 
   /**
-   * Sets the item's complete collection list (Plex replaces the list, so the
-   * caller passes existing + new). Locks the field so agent refreshes keep it.
+   * Sets the item's collections and locks the field so agent refreshes keep it.
+   * Plex only adds the collections it is sent, it doesn't drop the others, so
+   * the ones in `remove` are taken off with collection[].tag.tag- afterwards.
+   * Plex separates several names there with commas, so each is removed on its own.
    */
-  async setItemCollections(sectionKey: string, ratingKey: string, collections: string[]): Promise<void> {
+  async setItemCollections(sectionKey: string, ratingKey: string, collections: string[], remove: string[] = []): Promise<void> {
     const params: Record<string, string | number> = { type: 2, id: ratingKey, 'collection.locked': 1 };
     collections.forEach((c, i) => {
       params[`collection[${i}].tag.tag`] = c;
     });
     await this.http.put(`/library/sections/${sectionKey}/all`, null, { params });
+    for (const c of remove) {
+      await this.http.put(`/library/sections/${sectionKey}/all`, null, {
+        params: { type: 2, id: ratingKey, 'collection[].tag.tag-': c, 'collection.locked': 1 },
+      });
+    }
   }
 
   async listCollections(sectionKey: string): Promise<PlexCollection[]> {

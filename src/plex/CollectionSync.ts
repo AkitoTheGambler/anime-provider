@@ -148,7 +148,7 @@ async function doSync({ plex, library, providerIdentifier, idPrefix, resolve, tr
         continue;
       }
       const next = [...existing.filter((t) => !stale.includes(t)), ...missing];
-      await plex.setItemCollections(section.key, show.ratingKey, next);
+      await plex.setItemCollections(section.key, show.ratingKey, next, stale);
       const target = wanted.map((t) => `"${t}"`).join(', ');
       if (stale.length) {
         result.retagged++;

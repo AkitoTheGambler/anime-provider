@@ -44,8 +44,13 @@ function fakePlex() {
       if (c) c.summary = params['summary.value'];
     }
     if (req.method === 'PUT' && u.pathname === '/library/sections/7/all' && params.type === '2') {
+      // like real Plex: collection[n].tag.tag only adds, collection[].tag.tag- removes (comma separated)
       const show = state.shows.find((s) => s.ratingKey === params.id)!;
-      show.Collection = Object.keys(params).filter((k) => /^collection\[\d+\]\.tag\.tag$/.test(k)).map((k) => ({ tag: params[k] }));
+      const tags = show.Collection.map((c: any) => String(c.tag));
+      for (const k of Object.keys(params).filter((k) => /^collection\[\d+\]\.tag\.tag$/.test(k)))
+        if (!tags.includes(params[k])) tags.push(params[k]);
+      const removed = (params['collection[].tag.tag-'] ?? '').split(',').filter(Boolean);
+      show.Collection = tags.filter((t) => !removed.includes(t)).map((tag) => ({ tag }));
       for (const c of show.Collection) if (!state.collections.some((x) => x.title === c.tag))
         state.collections.push({ ratingKey: String(900 + state.collections.length), title: c.tag });
     }
@@ -98,6 +103,8 @@ describe('collection sync into Plex', () => {
     expect(r.retagged).toBe(1);
     expect(state.shows.find((s) => s.ratingKey === '102')!.Collection.map((c: any) => c.tag)).toEqual(['Favourites', 'Code Geass']);
     expect(r.deletedCollections).toEqual(['Pokemon Movie 06']);
+    // Plex keeps collections it isn't sent, so the old one has to be removed explicitly
+    expect(state.writes.some((w) => w.params.id === '102' && w.params['collection[].tag.tag-'] === 'Pokemon Movie 06')).toBe(true);
     expect(state.collections.some((c) => c.title === 'My Empty Manual')).toBe(true); // not ours → kept
   });
 
