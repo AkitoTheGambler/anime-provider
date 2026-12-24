@@ -1,0 +1,2 @@
+# shell scripts run in the Linux container and need LF line endings, also in a Windows checkout
+*.sh text eol=lf

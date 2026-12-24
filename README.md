@@ -31,9 +31,45 @@ curl -L -o .env https://raw.githubusercontent.com/AkitoTheGambler/anime-provider
 docker compose up -d
 ```
 
-On Windows, write `curl.exe` instead of `curl` in PowerShell.
+On Windows, write `curl.exe` instead of `curl` in PowerShell. All settings are in `.env`, with
+comments and defaults; the compose file stays as it is. At least set `PLEX_URL` and `PLEX_TOKEN`,
+`METADATA_SOURCE` with what it needs (see the table above), and on Docker the Plex and Jikan
+addresses described below.
 
-Or without compose:
+The `cache` folder is created on the first start and given to `PUID`/`PGID` (default 1000), so
+there is nothing to set up by hand. On Linux / a NAS, set both in `.env` to your own user and group
+(see `id`), so you own the cache files on the host too.
+
+**Or: settings directly in `docker-compose.yml`,** without a `.env` file. Handy for a quick start
+or for pasting into Portainer / Synology Container Manager:
+
+```yaml
+services:
+  anime-provider:
+    image: akitothegambler/anime-provider:latest
+    container_name: anime-provider
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - PLEX_URL=http://host.docker.internal:32400
+      - PLEX_TOKEN=
+      - PLEX_LIBRARY=Anime
+      - METADATA_SOURCE=anidb
+      - ANIDB_CLIENT=
+      - ANIDB_CLIENT_VERSION=
+      - MAL_CLIENT_ID=
+      - JIKAN_BASE_URL=http://host.docker.internal:8080/v4
+      # all other settings and their defaults: .env.example
+    volumes:
+      - ./cache:/app/cache
+    ports:
+      - 3000:3000
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+```
+
+**Or without compose:**
 
 ```bash
 docker run -d --name anime-provider -p 3000:3000 \
@@ -42,15 +78,8 @@ docker run -d --name anime-provider -p 3000:3000 \
   akitothegambler/anime-provider:latest
 ```
 
-**Linux / NAS:** the container runs as user 1000, not as root. Create the cache folder with that
-owner before the first start, otherwise the provider can't write to it:
-
-```bash
-mkdir cache && sudo chown 1000:1000 cache
-```
-
 **Plex and Jikan addresses:** inside the container `localhost` is the container itself, not your
-machine, so `localhost` doesn't work for Plex or Jikan there. Set both in `.env` to one of these:
+machine, so `localhost` doesn't work for Plex or Jikan there. Set both to one of these:
 
 | Plex / Jikan runs on | `PLEX_URL` | `JIKAN_BASE_URL` |
 |---|---|---|
@@ -64,7 +93,8 @@ with `docker run`). Use the port your Plex / Jikan actually listens on.
 If Plex itself runs in a container, also set `PROVIDER_URL` to this machine's IP
 (e.g. `http://192.168.1.10:3000`), because that is the address Plex uses to reach the provider.
 
-**Changing settings:** edit `.env`, then recreate the container. A plain restart keeps the old values.
+**Changing settings:** edit `.env` (or the `environment:` block), then recreate the container. A
+plain restart keeps the old values.
 
 ```bash
 docker compose up -d --force-recreate
