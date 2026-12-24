@@ -5,13 +5,10 @@ services:
     restart: unless-stopped
     ports:
       - "3000:3000"
+    # all settings come from .env. Inside the container "localhost" is the container itself:
+    # set PLEX_URL and JIKAN_BASE_URL to http://host.docker.internal:<port> (this machine)
+    # or to the IP of the machine running Plex / Jikan.
     env_file: .env
-    environment:
-      # inside the container "localhost" is the container itself
-      PLEX_URL: http://host.docker.internal:32400
-      # address Plex uses to reach the provider; the default http://localhost:3000
-      # fits Plex running directly on this machine
-      # PROVIDER_URL: http://192.168.1.10:3000
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:

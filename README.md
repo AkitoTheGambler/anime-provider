@@ -21,12 +21,27 @@ Or with Docker (not yet published):
 
 ```bash
 docker run -d --name anime-provider -p 3000:3000 \
+  --add-host=host.docker.internal:host-gateway \
   --env-file .env -v ./cache:/app/cache \
   akitothegambler/anime-provider:latest
 ```
 
-or `docker compose up -d`. Inside the container `localhost` is the container itself, so set
-`PLEX_URL` (and a self-hosted `JIKAN_BASE_URL`) to the host's address.
+or `docker compose up -d`.
+
+Inside the container `localhost` is the container itself, not your machine, so `localhost`
+doesn't work for Plex or Jikan there. Set both in `.env` to one of these:
+
+| Plex / Jikan runs on | `PLEX_URL` | `JIKAN_BASE_URL` |
+|---|---|---|
+| the same machine as the provider | `http://host.docker.internal:32400` | `http://host.docker.internal:8080/v4` |
+| another machine | `http://<its IP>:32400` | `http://<its IP>:8080/v4` |
+
+`host.docker.internal` works on Windows and macOS, and on Linux / a NAS through the
+`extra_hosts` entry in `docker-compose.yml` (or `--add-host=host.docker.internal:host-gateway`
+with `docker run`). Use the port your Plex / Jikan actually listens on.
+
+If Plex itself runs in a container, also set `PROVIDER_URL` to this machine's IP
+(e.g. `http://192.168.1.10:3000`), because that is the address Plex uses to reach the provider.
 
 ## Plex
 
