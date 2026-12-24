@@ -13,9 +13,9 @@ import { config } from './config/env';
 export function createApp(): Application {
   const app = express();
 
-  // Request logging middleware
+  // Request logging middleware (skips /health, which Docker's healthcheck calls every 30s)
   app.use((req, _res, next) => {
-    logger.info(`Incoming Request: ${req.method} ${req.path}`);
+    if (req.path !== '/health') logger.info(`Incoming Request: ${req.method} ${req.path}`);
     next();
   });
 
