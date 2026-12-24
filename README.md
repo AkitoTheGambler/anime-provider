@@ -142,6 +142,11 @@ Plex ignores provider collections in TV libraries, so the provider
 writes them into Plex itself (needs `PLEX_TOKEN`): 2 minutes after start and every
 `COLLECTION_SYNC_HOURS`.
 
+`COLLECTIONS` works like Plex's "Minimum automatic collection size": `disabled` (also when not set),
+or `1`–`4`, the number of shows of a franchise in your library before its collection is created.
+`.env.example` uses `2`, so a franchise you only have one show of gets no collection. A collection
+that drops below the minimum is removed again; collections you made yourself are never touched.
+
 Shows still matched with the other ID type (after changing `METADATA_SOURCE`)
 are re-matched to their counterpart from Fribb's ID list; with `REMATCH_OUTDATED=false` they keep
 their ID and only get the counterpart's collection.

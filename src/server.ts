@@ -35,7 +35,7 @@ app.listen(config.server.port, () => {
   console.log(`Metadata source: ${config.source}`);
   console.log(`Match scoring: ${config.match.scoring ? 'on' : 'off'}`);
   console.log(`Lists: ${config.collections.download ? 'download' : 'local'}`);
-  console.log(`Collections: ${!config.collections.enabled ? 'off' : !config.plex.token ? 'on (no PLEX_TOKEN)' : config.collections.syncHours > 0 ? `on, every ${config.collections.syncHours}h` : 'on, manual'}`);
+  console.log(`Collections: ${!config.collections.enabled ? 'off' : `from ${config.collections.minSize} shows, ` + (!config.plex.token ? 'no PLEX_TOKEN' : config.collections.syncHours > 0 ? `every ${config.collections.syncHours}h` : 'manual')}`);
   console.log(`\n${'='.repeat(60)}\n`);
 
   logger.info('Server started successfully', {
@@ -79,6 +79,7 @@ function scheduleCollectionSync(): void {
       idPrefix: defaultPrefix(),
       translate: (from, id, to) => getIdMapping().convert(from, id, to),
       rematch: config.collections.rematch,
+      minSize: config.collections.minSize,
       resolve: makeProviderResolver(`http://localhost:${config.server.port}`),
     }).catch((e) => logger.warn(`Collection sync failed: ${e.message}`));
   setTimeout(run, 2 * 60 * 1000);

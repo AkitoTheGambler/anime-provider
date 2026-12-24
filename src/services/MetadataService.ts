@@ -19,7 +19,7 @@ import { CollectionRef, People } from '../mappers/JikanMapper';
 import { JikanAnime } from '../types/jikan';
 
 /**
- * Franchise collections (COLLECTIONS=true/false), taken only from Fribb's
+ * Franchise collections (COLLECTIONS not disabled), taken only from Fribb's
  * franchise list. Entries not in a list group get no collection.
  */
 export interface CollectionOptions {

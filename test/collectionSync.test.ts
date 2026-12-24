@@ -5,6 +5,7 @@ import http from 'http';
 import { AddressInfo } from 'net';
 import { PlexClient } from '../src/plex/PlexClient';
 import { syncCollections } from '../src/plex/CollectionSync';
+import { COLLECTION_SUMMARY_SUFFIX } from '../src/constants';
 
 const ID = 'tv.plex.agents.custom.anime';
 
@@ -152,5 +153,48 @@ describe('collection sync into Plex', () => {
     const match = state.writes.find((w) => w.method === 'PUT' && w.path === '/library/metadata/106/match')!;
     expect(match.params.guid).toBe(`${ID}://show/anidb-show-777`);
     expect(match.params.name).toBe('Old MAL match');
+  });
+});
+
+describe('collection sync with a minimum collection size', () => {
+  const { state, server } = fakePlex();
+  let base = '';
+  beforeAll((done) => { server.listen(0, () => { base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`; done(); }); });
+  afterAll((done) => { server.close(() => done()); });
+
+  // Code Geass: 3 shows in the library (101, 102, 103); "Solo": only show 104
+  const resolve = async (key: string) =>
+    ({ 'anidb-show-4521': { tag: 'Code Geass', summary: `Code Geass${COLLECTION_SUMMARY_SUFFIX}` },
+       'anidb-show-5373': { tag: 'Code Geass' }, 'anidb-show-15910': { tag: 'Code Geass' },
+       'anidb-show-999': { tag: 'Solo', summary: `Solo${COLLECTION_SUMMARY_SUFFIX}` } } as any)[key] ?? null;
+  const sync = (minSize: number) =>
+    syncCollections({ plex: new PlexClient(base, 'SECRET'), library: 'Anime', providerIdentifier: ID, resolve, minSize });
+  const tags = (ratingKey: string) => state.shows.find((s) => s.ratingKey === ratingKey)!.Collection.map((c: any) => c.tag);
+
+  it('2: a collection with a single show of the library is not created', async () => {
+    const r = await sync(2);
+    expect(tags('101')).toEqual(['Code Geass']);
+    expect(tags('104')).toEqual([]);
+    expect(r.belowMinSize).toBe(1);
+    expect(r.newCollections).toEqual(['Code Geass']);
+    expect(state.collections.some((c) => c.title === 'Solo')).toBe(false);
+  });
+
+  it('1: every collection is created', async () => {
+    const r = await sync(1);
+    expect(tags('104')).toEqual(['Solo']);
+    expect(r.belowMinSize).toBe(0);
+    expect(r.newCollections).toEqual(['Solo']);
+  });
+
+  it('a collection that drops below the minimum is removed from its shows and deleted', async () => {
+    // mark both as made by the provider, as their summaries would after a real sync
+    for (const c of state.collections) if (c.title !== 'Favourites') c.summary = `${c.title}${COLLECTION_SUMMARY_SUFFIX}`;
+    const r = await sync(4);
+    expect(tags('101')).toEqual([]);
+    expect(tags('102')).toEqual(['Favourites']); // the user's own collection stays
+    expect(tags('104')).toEqual([]);
+    expect(r.belowMinSize).toBe(4);
+    expect(r.deletedCollections.sort()).toEqual(['Code Geass', 'Solo']);
   });
 });

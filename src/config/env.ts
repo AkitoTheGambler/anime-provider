@@ -24,6 +24,20 @@ export function providerUrl(value: string | undefined, port: string | number): s
   return `${scheme}${host}:${port}${rest}`;
 }
 
+/**
+ * COLLECTIONS: disabled | 1-4, the number of shows of the library a collection needs before it is created
+ * (like Plex's "Minimum automatic collection size"). Empty = disabled; true / false of older versions = 2 / disabled.
+ * @returns 0 for disabled, NaN for an invalid value (reported by validateConfig)
+ */
+export function parseCollections(v: string | undefined): number {
+  const s = (v || '').trim().toLowerCase();
+  if (s === '' || s === 'disabled' || s === 'false') return 0;
+  if (s === 'true') return 2;
+  return /^[1-4]$/.test(s) ? parseInt(s, 10) : NaN;
+}
+
+const collectionsMinSize = parseCollections(process.env.COLLECTIONS);
+
 function parseSource(v: string | undefined): MetadataSource {
   const s = (v || 'jikan').trim().toLowerCase();
   if (s === 'malv2' || s === 'mal_v2' || s === 'myanimelist') return 'mal';
@@ -65,8 +79,10 @@ export const config = {
     scoring: process.env.MATCH_SCORING === 'true',
   },
   collections: {
-    /** Group franchise entries into Plex collections (true/false) */
-    enabled: process.env.COLLECTIONS !== 'false',
+    /** Group franchise entries into Plex collections (COLLECTIONS is not disabled) */
+    enabled: collectionsMinSize > 0,
+    /** Shows of the library a collection needs before it is created (COLLECTIONS=1-4) */
+    minSize: collectionsMinSize,
     /** Download Fribb's lists into cache/collections (true) or only read the files there (false) */
     download: process.env.LISTS_DOWNLOAD !== 'false',
     /** Re-match shows of an outdated METADATA_SOURCE to their counterpart (false = keep the ID, collection only) */
@@ -147,6 +163,10 @@ export function validateConfig(): void {
     if (!/^\d+$/.test(config.anidb.clientVersion)) {
       errors.push('ANIDB_CLIENT_VERSION must be an integer (the version registered on AniDB)');
     }
+  }
+
+  if (Number.isNaN(config.collections.minSize)) {
+    errors.push(`COLLECTIONS must be disabled, 1, 2, 3 or 4 (got "${process.env.COLLECTIONS}")`);
   }
 
   if (config.server.port < 1 || config.server.port > 65535) {

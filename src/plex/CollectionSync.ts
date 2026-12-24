@@ -40,6 +40,8 @@ export interface CollectionSyncOptions {
   translate?: (from: 'mal' | 'anidb', id: number, to: 'mal' | 'anidb') => Promise<number | undefined>;
   /** Re-match outdated-source shows to their counterpart in the active source */
   rematch?: boolean;
+  /** A collection is only created once at least this many shows of the library belong to it (default 1) */
+  minSize?: number;
 }
 
 export interface CollectionSyncResult {
@@ -50,6 +52,8 @@ export interface CollectionSyncResult {
   retagged: number;
   alreadyTagged: number;
   noCollection: number;
+  /** of those: their collection has fewer shows in the library than minSize */
+  belowMinSize: number;
   /** Matched while a different METADATA_SOURCE was active */
   outdatedSource: number;
   /** of those: re-matched to the active source */
@@ -73,7 +77,7 @@ export async function syncCollections(opts: CollectionSyncOptions): Promise<Coll
   }
 }
 
-async function doSync({ plex, library, providerIdentifier, idPrefix, resolve, translate, rematch }: CollectionSyncOptions): Promise<CollectionSyncResult> {
+async function doSync({ plex, library, providerIdentifier, idPrefix, resolve, translate, rematch, minSize = 1 }: CollectionSyncOptions): Promise<CollectionSyncResult> {
   const section = await plex.findSection(library);
   if (!section) {
     const titles = await plex.listSectionTitles().catch(() => []);
@@ -81,7 +85,7 @@ async function doSync({ plex, library, providerIdentifier, idPrefix, resolve, tr
   }
 
   const result: CollectionSyncResult = {
-    shows: 0, matchedByProvider: 0, tagged: 0, retagged: 0, alreadyTagged: 0, noCollection: 0,
+    shows: 0, matchedByProvider: 0, tagged: 0, retagged: 0, alreadyTagged: 0, noCollection: 0, belowMinSize: 0,
     outdatedSource: 0, rematched: 0, noCounterpart: 0, failed: 0,
     newCollections: [], deletedCollections: [],
   };
@@ -97,6 +101,9 @@ async function doSync({ plex, library, providerIdentifier, idPrefix, resolve, tr
   const usedKeys = new Set(
     shows.map((s) => s.guid.match(/\/((mal|anidb)-show-\d+)$/)?.[1]).filter((k): k is string => !!k)
   );
+
+  /** shows of this provider with the collections their metadata names, before minSize */
+  const planned: { show: (typeof shows)[number]; cols: ResolvedCollection[] }[] = [];
 
   for (const show of shows) {
     if (!show.guid.startsWith(`${providerIdentifier}://`)) continue;
@@ -129,12 +136,26 @@ async function doSync({ plex, library, providerIdentifier, idPrefix, resolve, tr
 
       const resolved = await resolve(key);
       const cols = (Array.isArray(resolved) ? resolved : resolved ? [resolved] : []).filter((c) => c?.tag);
-      if (!cols.length) {
+      planned.push({ show, cols });
+    } catch (e) {
+      result.failed++;
+      logger.warn(`Collection sync failed for "${show.title}": ${(e as Error).message}`);
+    }
+  }
+
+  // How many shows of the library each collection would contain (minSize counts those, like Plex)
+  const size = new Map<string, number>();
+  for (const { cols } of planned) for (const tag of new Set(cols.map((c) => c.tag))) size.set(tag, (size.get(tag) ?? 0) + 1);
+
+  for (const { show, cols } of planned) {
+    try {
+      const kept = cols.filter((c) => (size.get(c.tag) ?? 0) >= minSize);
+      const wanted = [...new Set(kept.map((c) => c.tag))];
+      for (const c of kept) if (!meta.has(c.tag)) meta.set(c.tag, c);
+      if (!wanted.length) {
         result.noCollection++;
-        continue;
+        if (cols.length) result.belowMinSize++;
       }
-      const wanted = [...new Set(cols.map((c) => c.tag))];
-      for (const c of cols) if (!meta.has(c.tag)) meta.set(c.tag, c);
 
       let existing = show.collections;
       const isStale = (t: string) => ours.has(t) && !wanted.includes(t);
@@ -144,12 +165,12 @@ async function doSync({ plex, library, providerIdentifier, idPrefix, resolve, tr
       const stale = existing.filter(isStale);
       const missing = wanted.filter((t) => !existing.includes(t));
       if (missing.length === 0 && stale.length === 0) {
-        result.alreadyTagged++;
+        if (wanted.length) result.alreadyTagged++;
         continue;
       }
       const next = [...existing.filter((t) => !stale.includes(t)), ...missing];
       await plex.setItemCollections(section.key, show.ratingKey, next, stale);
-      const target = wanted.map((t) => `"${t}"`).join(', ');
+      const target = wanted.length ? wanted.map((t) => `"${t}"`).join(', ') : 'no collection';
       if (stale.length) {
         result.retagged++;
         logger.info(`Collection sync: "${show.title}" → ${target} (replaced ${stale.map((t) => `"${t}"`).join(', ')})`);
@@ -209,7 +230,8 @@ async function doSync({ plex, library, providerIdentifier, idPrefix, resolve, tr
 
   logger.info(
     `Collection sync done: ${result.matchedByProvider}/${result.shows} shows from this provider, ` +
-      `${result.tagged} tagged, ${result.retagged} corrected, ${result.alreadyTagged} already tagged, ${result.noCollection} standalone, ` +
+      `${result.tagged} tagged, ${result.retagged} corrected, ${result.alreadyTagged} already tagged, ${result.noCollection} standalone` +
+      (result.belowMinSize ? ` (${result.belowMinSize} below the minimum of ${minSize})` : '') + `, ` +
       `${result.outdatedSource} outdated source (${result.rematched} re-matched), ` +
       `${result.failed} failed, ${result.newCollections.length} new / ${result.deletedCollections.length} deleted collections`
   );

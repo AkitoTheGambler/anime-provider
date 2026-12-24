@@ -13,6 +13,7 @@ import { defaultPrefix, getIdMapping } from '../clients/createDataSource';
 
 async function main() {
   if (!config.plex.token) throw new Error('PLEX_TOKEN is not set in .env');
+  if (!config.collections.enabled) throw new Error('collections are off (COLLECTIONS=disabled or not set in .env)');
   const providerURL = `http://localhost:${config.server.port}`;
   const r = await syncCollections({
     plex: new PlexClient(config.plex.url, config.plex.token),
@@ -21,6 +22,7 @@ async function main() {
     idPrefix: defaultPrefix(),
     translate: (from, id, to) => getIdMapping().convert(from, id, to),
     rematch: config.collections.rematch,
+    minSize: config.collections.minSize,
     resolve: makeProviderResolver(providerURL),
   });
   console.log(JSON.stringify(r, null, 2));
