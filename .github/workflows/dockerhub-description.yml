@@ -1,0 +1,25 @@
+name: Docker Hub description
+
+# copies README.md to the overview on Docker Hub (no image build)
+on:
+  push:
+    branches: [main]
+    paths:
+      - README.md
+      - .github/workflows/dockerhub-description.yml
+  workflow_dispatch:
+
+jobs:
+  description:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # the token needs the "Read, Write, Delete" permission to edit the overview
+      - uses: peter-evans/dockerhub-description@v4
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+          repository: ${{ secrets.DOCKERHUB_USERNAME }}/anime-provider
+          readme-filepath: README.md
+          short-description: Plex metadata provider for anime with MAL, AniDB and Jikan metadata and franchise collections

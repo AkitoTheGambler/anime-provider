@@ -4,6 +4,10 @@ on:
   push:
     branches: [main]
     tags: ['v*']
+    # a README-only change needs no new image (the Docker Hub description workflow syncs it)
+    paths-ignore:
+      - README.md
+      - .github/workflows/dockerhub-description.yml
   workflow_dispatch:
 
 jobs:
